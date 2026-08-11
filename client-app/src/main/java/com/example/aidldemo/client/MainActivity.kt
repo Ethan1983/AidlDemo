@@ -33,6 +33,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.aidldemo.client.ui.theme.ClientTheme
 import com.example.aidldemo.common.IComputeService
+import kotlin.concurrent.thread
 
 class MainActivity : ComponentActivity() {
 
@@ -114,6 +115,41 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun performParallelRequests() {
+        val a = inputA.toIntOrNull()
+        val b = inputB.toIntOrNull()
+        if (a == null || b == null) {
+            result = "Please enter valid integers"
+            return
+        }
+        val service = computeService
+        if (service == null) {
+            result = "Not connected to server. Is the server app installed and running?"
+            return
+        }
+
+        result = "Launching 50 parallel requests..."
+
+        for (i in 1..50) {
+            thread {
+                try {
+                    val ai = a + i
+                    val bi = b + i
+                    val sum = service.add(ai, bi)
+                    runOnUiThread {
+                        result = "Thread $i: $ai + $bi = $sum\n$result"
+                    }
+                    Log.d(TAG, "Thread $i add($ai, $bi) = $sum")
+                } catch (e: Exception) {
+                    runOnUiThread {
+                        result = "Thread $i: Error: ${e.message}\n$result"
+                    }
+                    Log.e(TAG, "AIDL parallel call failed", e)
+                }
+            }
+        }
+    }
+
     @Composable
     fun ClientScreen(modifier: Modifier = Modifier) {
         Column(
@@ -165,6 +201,16 @@ class MainActivity : ComponentActivity() {
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Compute A + B")
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Button(
+                onClick = { performParallelRequests() },
+                enabled = isBound,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Launch 50 parallel requests")
             }
 
             Spacer(modifier = Modifier.height(24.dp))
